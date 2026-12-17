@@ -154,6 +154,8 @@ knitr::kable(
 
 I added the fitted curve in a different color to the original graph paper.
 
+**Note:** The y-axis was accidentally drawn at x = 1 instead of x = 0.
+
 ```{r final-paper, echo=FALSE, out.width="75%"}
 knitr::include_graphics(
   system.file("extdata", "paper.jpg",
@@ -204,9 +206,9 @@ The coefficient estimates are unchanged when rounded to two decimal places. The 
 
 All three 95% confidence intervals covered the true coefficients in this experiment. However, I would not expect this to happen every time. The Monte Carlo coverage rates of 95.5%, 95.7%, and 94.9% are close to the expected 95%, which supports the reliability of the estimated standard errors.
 
-Manual transcription produced two errors of 0.1, with an RMSE of 0.0258. The AI returned two missing values and one incorrect reading among the remaining 28 points. When compared on the same 28 coordinates, both methods had an RMSE of 0.0189. The rounding RMSE was `r sprintf("%.4f", rounding_rmse)`, compared with 0.0258 for the combined plotting and manual transcription process. It is difficult to distinguish plotting errors from reading errors because both contribute to the final discrepancy.
+Manual transcription produced two errors of 0.1, with an RMSE of 0.0258. The AI returned two missing values and one incorrect reading among the remaining 28 points. When compared on the same 28 coordinates, both methods had an RMSE of 0.0189. The rounding RMSE was `r sprintf("%.4f", rounding_rmse)`, compared with 0.0258 for the combined plotting and manual transcription process. Rounding introduced slightly more error than plotting and manual transcription combined, although I cannot separate the plotting and transcription errors.
 
-The intercept and quadratic coefficient had the strongest correlation, at approximately -0.744. This makes sense because an increase in one coefficient can be partly offset by a decrease in the other.
+The intercept and quadratic coefficient had the strongest correlation, at approximately -0.744. Since x squared is nonnegative, its column in the design matrix is not orthogonal to the intercept column. A larger quadratic coefficient can therefore be offset by a smaller intercept.
 
 Overall, the AI identified most points accurately but could not read every observation. Without the original R data, I would check the number of observations, inspect ambiguous points more closely, and compare the AI output with an independent manual reading.
 
