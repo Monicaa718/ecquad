@@ -1,68 +1,217 @@
 ---
-title: "Extra credit: fitting a quadratic to hand-plotted data"
+title: "Quadratic Regression from Hand-Plotted Data"
 author: "Zirong Liu"
 date: "`r Sys.Date()`"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Extra credit: fitting a quadratic to hand-plotted data}
+  %\VignetteIndexEntry{Quadratic Regression from Hand-Plotted Data}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4.5)
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>",
+  fig.width = 6, fig.height = 4.5
+)
 library(ecquadMonica)
 ```
 
 ## 1. Design
 
+I chose a quadratic model with three nonzero coefficients and used my birthday to determine the random seed and error standard deviation.
+
 ```{r design}
-beta  <- c(6, 0.2, 0.2)           
-x     <- seq(-7.5, 7, by = 0.5)    
-sigma <- 2.07                         
-seed  <- 718                    
+beta <- c(6, 0.2, 0.2)
+x <- seq(-7.5, 7, by = 0.5)
+sigma <- 2.07
+seed <- 718
+
 chk <- check_design(beta, x, sigma, ylim = c(0, 22))
 ```
 
-## 2. Simulate
+## 2. Simulation
 
 ```{r simulate}
 dat <- simulate_quad(beta, x, sigma, seed)
-knitr::kable(dat[, c("x", "y1")])   # the 30 (x, y) pairs to plot by hand
+
+knitr::kable(dat[, c("x", "y1")])
 ```
 
-## 3. Data entry
+I drew the true curve in pencil and plotted the 30 simulated observations on graph paper using the rounded values.
+
+```{r original-paper, echo=FALSE, out.width="75%"}
+knitr::include_graphics(
+  system.file("extdata", "paper-before.jpg",
+              package = "ecquadMonica")
+)
+```
+
+## 3. Data Entry and Comparison
+
+I transcribed the plotted points manually and also used AI to extract coordinates from the photograph.
 
 ```{r import}
-## Option A: typed by hand from your paper
-## paper <- read.csv(system.file("extdata", "typed.csv", package = "ecquad"))
-## Option B: transcribed by an AI from your photo (record the tool and prompt)
-## ai <- read.csv(system.file("extdata", "ai.csv", package = "ecquad"))
-paper <- data.frame(x = dat$x, y = dat$y1)   # placeholder: replace with your import
-compare_datasets(data.frame(x = dat$x, y = dat$y1), paper)
+typed <- read.csv(
+  system.file("extdata", "typed.csv",
+              package = "ecquadMonica")
+)
+
+ai <- read.csv(
+  system.file("extdata", "ai.csv",
+              package = "ecquadMonica")
+)
+
+typed <- typed[order(typed$x), ]
+ai <- ai[order(ai$x), ]
+
+truth <- data.frame(x = dat$x, y = dat$y1)
+
+ok <- !is.na(ai$y)
+
+manual_stats <- compare_datasets(truth, typed)
+ai_stats <- compare_datasets(truth[ok, ], ai[ok, ])
+manual_common <- compare_datasets(truth[ok, ], typed[ok, ])
+
+comparison <- data.frame(
+  method = c("Manual", "AI", "Manual (common points)"),
+  n = c(nrow(typed), sum(ok), sum(ok)),
+  n_wrong = c(manual_stats$n_wrong,
+              ai_stats$n_wrong,
+              manual_common$n_wrong),
+  max_abs_diff = c(manual_stats$max_abs_diff,
+                   ai_stats$max_abs_diff,
+                   manual_common$max_abs_diff),
+  RMSE = c(manual_stats$rmse,
+           ai_stats$rmse,
+           manual_common$rmse)
+)
+
+knitr::kable(comparison, digits = 4)
+sum(!ok)
 ```
 
-## 4. Fit
+The AI could not identify two points. I retained these missing values and compared the two methods on the 28 commonly observed coordinates.
+
+## 4. Quadratic Regression
+
+I used the manually transcribed data for the main analysis because it contained all 30 observations.
 
 ```{r fit}
-res <- fit_quad(transform(paper, y1 = y), "y1", beta)
-knitr::kable(res$table, digits = 3)
-res$sigma_hat
+res <- fit_quad(typed, "y", beta)
+
+knitr::kable(res$table, digits = 4)
+
+knitr::kable(
+  data.frame(
+    assigned_sigma = sigma,
+    estimated_sigma = res$sigma_hat
+  ),
+  digits = 4
+)
 ```
 
-## 5. Overlay
+All three confidence intervals contain the true coefficients.
+
+## 5. Standard Error Verification
+
+The estimated covariance matrix is given by
+
+$$
+\widehat{\mathrm{Var}}(\hat{\beta})
+= \hat{\sigma}^2(X^\top X)^{-1}.
+$$
+
+```{r matrix-check}
+X <- model.matrix(res$fit)
+
+matrix_se <- res$sigma_hat *
+  sqrt(diag(solve(crossprod(X))))
+
+knitr::kable(
+  cbind(matrix_se, lm_se = res$table$se),
+  digits = 6
+)
+
+knitr::kable(
+  cov2cor(vcov(res$fit)),
+  digits = 4
+)
+```
+
+The standard errors obtained from the matrix formula match those reported by the regression model.
+
+## 6. Fitted Curve and Residuals
 
 ```{r overlay}
-plot_overlay(transform(paper, y1 = y), res$fit, beta)
-curve_table(res$fit, seq(-7, 7, by = 1))   # draw these points on your paper
+plot_overlay(typed, res$fit, beta, yvar = "y")
+
+knitr::kable(
+  curve_table(res$fit, seq(-7, 7, by = 1)),
+  digits = 2
+)
 ```
 
-## 6. Do the standard errors mean what we say?
+I added the fitted curve in a different color to the original graph paper.
 
-```{r mc, cache = TRUE}
-knitr::kable(mc_check(beta, x, sigma, nrep = 1000), digits = 3)
+```{r final-paper, echo=FALSE, out.width="75%"}
+knitr::include_graphics(
+  system.file("extdata", "paper.jpg",
+              package = "ecquadMonica")
+)
 ```
 
-## 7. Reflection
+```{r residuals}
+plot(res$fit, which = 1)
+```
 
-Write 150-300 words (see the assignment).
+## 7. Monte Carlo Simulation
+
+```{r mc}
+knitr::kable(
+  mc_check(beta, x, sigma, nrep = 1000),
+  digits = 4
+)
+```
+
+The empirical standard deviations are close to the mean reported standard errors, and all three coverage rates are close to 95%.
+
+## 8. Effect of Rounding
+
+```{r rounding}
+res_exact <- fit_quad(dat, "y", beta)
+res_rounded <- fit_quad(dat, "y1", beta)
+
+rounding_rmse <- sqrt(mean((dat$y1 - dat$y)^2))
+
+knitr::kable(
+  data.frame(
+    term = res_exact$table$term,
+    estimate_exact = res_exact$table$estimate,
+    estimate_rounded = res_rounded$table$estimate,
+    se_exact = res_exact$table$se,
+    se_rounded = res_rounded$table$se
+  ),
+  digits = 4
+)
+
+rounding_rmse
+```
+
+The coefficient estimates are unchanged when rounded to two decimal places. The intercept standard error changes from 0.50 to 0.49 at this precision, although the actual difference is less than 0.001.
+
+## 9. Reflection
+
+All three 95% confidence intervals covered the true coefficients in this experiment. However, I would not expect this to happen every time. The Monte Carlo coverage rates of 95.5%, 95.7%, and 94.9% are close to the expected 95%, which supports the reliability of the estimated standard errors.
+
+Manual transcription produced two errors of 0.1, with an RMSE of 0.0258. The AI returned two missing values and one incorrect reading among the remaining 28 points. When compared on the same 28 coordinates, both methods had an RMSE of 0.0189. The rounding RMSE was `r sprintf("%.4f", rounding_rmse)`, compared with 0.0258 for the combined plotting and manual transcription process. It is difficult to distinguish plotting errors from reading errors because both contribute to the final discrepancy.
+
+The intercept and quadratic coefficient had the strongest correlation, at approximately -0.744. This makes sense because an increase in one coefficient can be partly offset by a decrease in the other.
+
+Overall, the AI identified most points accurately but could not read every observation. Without the original R data, I would check the number of observations, inspect ambiguous points more closely, and compare the AI output with an independent manual reading.
+
+## 10. AI Use
+
+I used Muse to extract the plotted coordinates from my photograph.
+
+Prompt: Read the 30 blue data points from this photograph of graph paper. Each small square represents 0.1 units on both axes. For each x value from -7.5 to 7.0 in increments of 0.5, estimate the y-coordinate to the nearest 0.1. Ignore the pencil curve. Return a CSV with columns x and y. If a point is ambiguous, return NA instead of guessing.
