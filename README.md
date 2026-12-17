@@ -2,18 +2,8 @@
 
 [![R-CMD-check](https://github.com/Monicaa718/ecquad/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/Monicaa718/ecquad/actions/workflows/R-CMD-check.yaml)
 
-This project explores how rounding, hand plotting, and data transcription affect quadratic regression estimates and statistical uncertainty.
+This project explores how hand plotting, rounding, and transcription affect quadratic regression.
 
-## Installation
+Install: `remotes::install_github("Monicaa718/ecquad")`
 
-```r
-remotes::install_github("Monicaa718/ecquad")
-```
-
-## Build the Vignette
-
-From the cloned repository, run:
-
-```r
-devtools::build_vignettes()
-```
+Build the vignette from the cloned repository: `devtools::build_vignettes()`
